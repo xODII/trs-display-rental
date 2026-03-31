@@ -4,123 +4,137 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Community Housing Board</title>
-    <!-- We load the styling (Tailwind) and icons (Lucide) directly via URLs -->
+    <!-- Tailwind CSS for styling -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PapaParse for reading the Google Sheet CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 </head>
 <body class="bg-gray-50 font-sans min-h-screen">
-
-<!-- Header & Search Bar -->
-<header class="bg-white shadow-sm sticky top-0 z-10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-600 p-2 rounded-lg">
-                    <i data-lucide="home" class="w-6 h-6 text-white"></i>
+    
+    <!-- Header & Search Bar -->
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-600 p-2 rounded-lg">
+                        <i data-lucide="home" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-900">Community Housing Board</h1>
                 </div>
-                <h1 class="text-2xl font-bold text-gray-900">Community Housing Board</h1>
-            </div>
-
-            <div class="relative w-full md:w-96">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <i data-lucide="search" class="h-5 w-5 text-gray-400"></i>
-                </div>
-                <input
+                
+                <div class="relative w-full md:w-96">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="search" class="h-5 w-5 text-gray-400"></i>
+                    </div>
+                    <input
                         type="text"
                         id="search-input"
                         class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors"
-                        placeholder="Search by city (e.g., Bear, New Castle)..."
-                />
+                        placeholder="Search by city..."
+                    />
+                </div>
             </div>
         </div>
-    </div>
-</header>
+    </header>
 
-<!-- Main Content Area -->
-<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="mb-6 flex justify-between items-end">
-        <h2 class="text-xl font-semibold text-gray-800">
-            Available Rooms <span id="results-count" class="text-gray-500 font-normal text-lg"></span>
-        </h2>
-    </div>
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-6 flex justify-between items-end">
+            <h2 class="text-xl font-semibold text-gray-800">
+                Available Rooms <span id="results-count" class="text-gray-500 font-normal text-lg"></span>
+            </h2>
+        </div>
 
-    <!-- Cards will be injected here by the script below -->
-    <div id="listings-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
-</main>
+        <!-- Cards will be injected here by the script -->
+        <div id="listings-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Loading State -->
+            <div class="col-span-full text-center py-20">
+                <i data-lucide="loader-2" class="w-12 h-12 text-blue-500 mx-auto mb-4 animate-spin"></i>
+                <h3 class="text-lg font-medium text-gray-900">Loading live listings...</h3>
+            </div>
+        </div>
+    </main>
 
-<script>
-    // 1. The Data (From your spreadsheet/bulletin board)
-    const MOCK_LISTINGS = [
-        {
-            id: 1, title: "1 Bedroom For rent in the area", location: "Bear, DE",
-            rent: "850", availableFrom: "3/25/2026", amenities: ["Furnished", "Private Bathroom"],
-            description: "", name: "Chris", phone: "302-565-5547"
-        },
-        {
-            id: 2, title: "Rooms for Rent - Odessa National", location: "Townsend, DE",
-            rent: "800 - 850", availableFrom: "Immediately", amenities: ["Furnished", "Separate Entrance", "Shared Bath", "Washer/Dryer", "Parking"],
-            description: "Basement rooms. No pets, no smoking.", name: "Property Manager", phone: "302-639-2824"
-        },
-        {
-            id: 3, title: "Room For Rent (Bear House)", location: "Bear, DE",
-            rent: "", availableFrom: "", amenities: [],
-            description: "Bear House room available for rent. Please call for more details.", name: "", phone: "302-256-4688"
-        },
-        {
-            id: 4, title: "Room Available", location: "Christiana Rd, New Castle, DE 19720",
-            rent: "", availableFrom: "", amenities: [],
-            description: "Hurry now to grab a home for yourself. Call between 9:00am and evening.", name: "", phone: "302-513-7729"
-        },
-        {
-            id: 5, title: "Need Roommate", location: "Wilmington Area",
-            rent: "", availableFrom: "", amenities: [],
-            description: "Looking for a roommate. Call for details.", name: "", phone: "302-333-1680"
-        },
-        {
-            id: 6, title: "Room For Rent", location: "Contact for location",
-            rent: "", availableFrom: "", amenities: [],
-            description: "Private room available. Serious inquiries only.", name: "", phone: "302-602-0879"
+    <script>
+        // ==========================================
+        // YOUR LIVE GOOGLE SHEET DATA LINK
+        // ==========================================
+        const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRerpADZBOxFAh2hdWKlSYCqaui20MFdMlz1CzIT1LhADXftZSwRa5u2PfkUJZf7hSY9elKbJXx6ZK7/pub?gid=1823505420&single=true&output=csv";
+        
+        let allListings = []; // This will hold the live data
+        
+        const grid = document.getElementById('listings-grid');
+        const searchInput = document.getElementById('search-input');
+        const countSpan = document.getElementById('results-count');
+
+        // Fetch data from Google Sheets
+        function fetchListings() {
+            // Read the live Google Sheet
+            Papa.parse(GOOGLE_SHEET_CSV_URL + "&t=" + new Date().getTime(), { // Added a timestamp to prevent browser caching
+                download: true,
+                header: true,
+                complete: function(results) {
+                    // Convert Google Sheet rows into our App format
+                    allListings = results.data
+                        .filter(row => row["Listing Title"] || row["Phone Number"]) // Ignore completely blank rows
+                        .map((row, index) => ({
+                            id: index,
+                            title: row["Listing Title"] || "Room for Rent",
+                            location: row["Address / Neighborhood"] || "Contact for location",
+                            rent: row["Monthly Rent"] || "",
+                            availableFrom: row["Available From"] || "",
+                            amenities: row["Included Amenities"] ? row["Included Amenities"].split(',').map(item => item.trim()) : [],
+                            description: row["Room Description"] || "",
+                            name: row["Your Name"] || "",
+                            phone: row["Phone Number"] || ""
+                        }))
+                        .reverse(); // Put the newest listings at the top!
+
+                    renderListings(allListings);
+                },
+                error: function(err) {
+                    console.error("Error fetching data:", err);
+                    grid.innerHTML = `<div class="col-span-full text-center py-20 text-red-500">Failed to load data. Please ensure your Google Sheet is published to the web.</div>`;
+                }
+            });
         }
-    ];
 
-    // 2. The Logic connecting the UI and Data
-    const grid = document.getElementById('listings-grid');
-    const searchInput = document.getElementById('search-input');
-    const countSpan = document.getElementById('results-count');
+        // Display the cards on the screen
+        function renderListings(data) {
+            grid.innerHTML = '';
+            countSpan.innerText = `(${data.length})`;
 
-    function renderListings(data) {
-        grid.innerHTML = '';
-        countSpan.innerText = `(${data.length})`;
-
-        if(data.length === 0) {
-            grid.innerHTML = `
+            if(data.length === 0) {
+                grid.innerHTML = `
                     <div class="col-span-full text-center py-20 bg-white rounded-xl shadow-sm border border-gray-200">
                         <i data-lucide="search" class="w-12 h-12 text-gray-300 mx-auto mb-4"></i>
                         <h3 class="text-lg font-medium text-gray-900">No listings found</h3>
-                        <p class="text-gray-500 mt-1">Try adjusting your search terms or location.</p>
+                        <p class="text-gray-500 mt-1">Check back later for new rooms.</p>
                     </div>
                 `;
-            lucide.createIcons(); // Draw the search icon
-            return;
-        }
-
-        data.forEach(listing => {
-            let amenitiesHTML = '';
-            if(listing.amenities && listing.amenities.length > 0) {
-                amenitiesHTML = `<div class="mt-4 flex flex-wrap gap-2">
-                        ${listing.amenities.map(a => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium"><i data-lucide="check-circle" class="w-3 h-3 text-green-500"></i>${a}</span>`).join('')}
-                    </div>`;
+                lucide.createIcons();
+                return;
             }
 
-            const card = document.createElement('div');
-            card.className = "bg-white rounded-xl shadow-sm hover:shadow-md border border-gray-200 overflow-hidden transition-all flex flex-col h-full";
-            card.innerHTML = `
+            data.forEach(listing => {
+                let amenitiesHTML = '';
+                if(listing.amenities && listing.amenities.length > 0 && listing.amenities[0] !== "") {
+                    amenitiesHTML = `<div class="mt-4 flex flex-wrap gap-2">
+                        ${listing.amenities.map(a => `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-gray-100 text-gray-600 text-xs font-medium"><i data-lucide="check-circle" class="w-3 h-3 text-green-500"></i>${a}</span>`).join('')}
+                    </div>`;
+                }
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-xl shadow-sm hover:shadow-md border border-gray-200 overflow-hidden transition-all flex flex-col h-full";
+                card.innerHTML = `
                     <div class="p-5 border-b border-gray-100 flex-grow">
                       <div class="flex justify-between items-start gap-4 mb-3">
                         <h3 class="text-lg font-bold text-gray-900 leading-tight">${listing.title}</h3>
                         ${listing.rent ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800 whitespace-nowrap">$${listing.rent}</span>` : ''}
                       </div>
-
+                      
                       <div class="space-y-2 mt-4">
                         <div class="flex items-start gap-2 text-gray-600">
                           <i data-lucide="map-pin" class="w-5 h-5 text-red-500 shrink-0 mt-0.5"></i>
@@ -157,26 +171,27 @@
                       </div>
                     </div>
                 `;
-            grid.appendChild(card);
+                grid.appendChild(card);
+            });
+
+            lucide.createIcons(); // Initialize all icons
+        }
+
+        // Handle the Search Bar
+        searchInput.addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allListings.filter(l => 
+                l.title.toLowerCase().includes(term) ||
+                l.location.toLowerCase().includes(term) ||
+                l.description.toLowerCase().includes(term)
+            );
+            renderListings(filtered);
         });
 
-        // Initialize all the new icons we just created
+        // Initialize icons and fetch data on load
         lucide.createIcons();
-    }
+        fetchListings();
 
-    // 3. Start the app
-    renderListings(MOCK_LISTINGS);
-
-    // 4. Handle the Search Bar
-    searchInput.addEventListener('input', (e) => {
-        const term = e.target.value.toLowerCase();
-        const filtered = MOCK_LISTINGS.filter(l =>
-            l.title.toLowerCase().includes(term) ||
-            l.location.toLowerCase().includes(term) ||
-            l.description.toLowerCase().includes(term)
-        );
-        renderListings(filtered);
-    });
-</script>
+    </script>
 </body>
 </html>
